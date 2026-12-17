@@ -2,6 +2,8 @@ name: Build NC-1613 candidate
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
