@@ -31,7 +31,6 @@ jobs:
 
       - name: Apply NC-1613 device profile
         run: |
-          cp target/linux/ramips/dts/mt7628an_net craze_nc-1613.dts /tmp/ 2>/dev/null || true
           cp target/linux/ramips/dts/mt7628an_netcraze_nc-1613.dts openwrt/target/linux/ramips/dts/
           cat >> openwrt/target/linux/ramips/image/mt76x8.mk <<'EOF'
 
