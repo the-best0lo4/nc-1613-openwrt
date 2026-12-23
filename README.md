@@ -1,37 +1,64 @@
-# Netcraze NC-1613 OpenWrt bring-up
+# Netcraze Air NC-1613 EAEU — OpenWrt
 
-This repository is for a **device-specific, test-only OpenWrt port** for Netcraze Air NC-1613 EAEU.
+Репозиторий содержит исходники и сборку OpenWrt для **Netcraze Air NC-1613 EAEU**. Цель проекта — сохранить и воспроизводимо собирать основу той системы OpenWrt, которая уже установлена на роутере и на которой настроен VPN.
 
-## Safety status
+> **Важно:** номер кандидата — номер сборки GitHub Actions, а не версия OpenWrt. Успешная компиляция и проверка ZNBG-footer не доказывают, что загрузчик примет образ или что все аппаратные узлы работают правильно. Не прошивать только на основании успешной CI-проверки.
 
-**Do not flash an image from this repository yet.** The current work is an engineering build candidate, not a validated release. A successful compile and a correctly formed image footer do not prove that the router's bootloader will accept the image or that all board peripherals are mapped correctly.
+## История сборок
 
-The port is derived from the upstream Keenetic KN-1613 support because the SoC, flash size, RAM, radio hardware and flash partition offsets match the NC-1613 self-test. The NC-specific image ID is taken from the official NC-1613 firmware files, not copied from the KN-1613 profile.
+| Кандидат | Значение | Статус |
+|---|---|---|
+| №1 | Ранняя пробная сборка | Устарела; артефакт можно удалить |
+| №2 | Следующая пробная сборка | Устарела; артефакт можно удалить |
+| **№3** | Сборка, установленная на роутер. На ней затем настроили и запустили VPN | **Установленная рабочая система и исходная точка проекта** |
+| **№4** | Следующая итерация исходников для воспроизведения системы №3; добавлены согласованные дополнительные VPN-домены в репозиторий | **Сборка для дальнейшего воспроизведения и доработки** |
 
-## Confirmed NC-1613 facts
+Кандидат №4 — GitHub Actions run [#4](https://github.com/the-best0lo4/nc-1613-openwrt/actions/runs/51408249622). На момент последней проверки он ещё выполнялся; его итог нужно обновить после завершения.
 
+### Что значит «воспроизвести систему №3»
+
+Мы не переходим на другую прошивку. Задача — сохранить установленную основу OpenWrt и постепенно привести исходники к состоянию, в котором можно повторно собрать совместимый образ для NC-1613.
+
+Нужно различать:
+- **Образ OpenWrt** — базовая система, драйверы и пакеты, включённые при компиляции.
+- **Конфигурация роутера** — сеть, firewall, маршрутизация, VPN/Xray, расписания и скрипты.
+- **Секреты** — ключи, пароли и данные подписок; их нельзя помещать в Git.
+
+То, что VPN работает на кандидате №3, не означает, что все его настройки и секреты уже входят в образ №4. Для полного восстановления нужно отдельно сохранить и проверить несекретные конфигурационные файлы и скрипты; секреты вводятся отдельно.
+
+## Зафиксированное состояние установленной системы №3
+
+- OpenWrt Snapshot: r0-610d5b5
+- LuCI: Master
+- Linux kernel: 6.18.68
+- Xray: 26.11.9
+- VPN-клиент Midas; используются обычные серверы, профили обхода белых списков исключены.
+
+Это сведения об установленной системе №3. Они не подтверждают автоматически, что артефакт №4 содержит те же версии: это нужно сверить с конфигурацией и результатом конкретной сборки.
+
+## Аппаратная платформа
+
+- Устройство: Netcraze Air NC-1613 EAEU.
 - SoC: MediaTek MT7628A/AN, 580 MHz, MIPS.
 - RAM: 128 MiB.
 - SPI NOR: EON EN25QH256A, 32 MiB.
-- Wi-Fi: integrated 2.4 GHz MT7628 and PCIe MT7613/MT7663 5 GHz.
-- Ethernet: four 10/100 ports.
-- Official NDMS flash map: same offsets as KN-1613 except the partition at 0x1030000 is named `D-State` by NC-1613 rather than `u-config_res`.
-- Both official NC-1613 firmware files contain a Zyxel-style `ZNBG` footer with device ID `0x00c01613`, model string `NC-1613`, and a CRC32 that matches the OpenWrt `zyimage` algorithm.
-- The router's U-Boot TFTP recovery request was observed asking for the exact filename `NC-1613_recovery.bin`.
+- Wi-Fi: встроенный 2,4 GHz MT7628 и PCIe 5 GHz MT7613/MT7663.
+- Ethernet: четыре порта 10/100 Mbps.
 
-## Build
+Для NC-1613 используется отдельный DTS и идентификатор образа. Карта flash отличается от KN-1613 именем раздела по адресу 0x1030000: у NC-1613 это D-State, а не u-config_res.
 
-GitHub Actions has a manual workflow named **Build NC-1613 candidate**. It builds an image using the NC-specific DTS and image ID, then checks the image footer, device ID and CRC. The result is uploaded as a workflow artifact.
+Официальные образы NC-1613 содержат footer ZNBG с device ID 0x00c01613, моделью NC-1613 и CRC32, соответствующим алгоритму OpenWrt zyimage.
 
-The workflow is a build/test step only. It does not write to the router.
+## Что делает сборка GitHub Actions
 
-## Release gate before flashing
+Workflow собирает OpenWrt из upstream-ветки main, применяет DTS и профиль NC-1613, включает выбранные базовые пакеты (в том числе WireGuard и PBR), компилирует образ, проверяет ZNBG-footer, ID устройства, модель и CRC32, затем сохраняет образ и openwrt.config как artifact.
 
-A candidate may be considered for a controlled recovery test only after:
+Workflow **не прошивает роутер** и не переносит автоматически текущую конфигурацию VPN, Midas, firewall, доменные списки или секреты.
 
-1. DTS, partition layout, calibration EEPROM offsets, MAC address source and switch mapping are reviewed.
-2. The image is checked for the NC-specific footer and exact size limit.
-3. The recovery path and stock recovery image remain available on the PC.
-4. The user explicitly decides to perform the flash.
+## Ограничения проверки и условия безопасной прошивки
 
-Do not use a KN-1613 image or rename a KN-1613 image to the NC recovery filename.
+Проверка footer подтверждает только структуру и контрольную сумму образа. Она не доказывает, что загрузчик примет образ, DTS правильно описывает GPIO/Ethernet/switch/Wi-Fi/EEPROM, образ полностью совпадает с системой №3 или VPN восстановится автоматически.
+
+До любой прошивки необходимо отдельно проверить DTS, flash layout, калибровочные EEPROM offsets, источник MAC-адреса, switch mapping, размер образа и путь восстановления. Заводской recovery-образ и возможность возврата к штатной прошивке должны быть сохранены.
+
+**Никаких изменений на самом роутере этот репозиторий и GitHub Actions не выполняют.**
