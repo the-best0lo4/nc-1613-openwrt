@@ -1,4 +1,4 @@
-name: Build NC-1613 candidate
+name: Build NC-1613 reproducible OpenWrt image
 
 on:
   workflow_dispatch:
@@ -80,20 +80,21 @@ jobs:
         working-directory: openwrt
         run: |
           set -e
-          IMG=$(find bin/targets/ramips/mt76x8 -maxdepth 1 -type f -name '*NC-1613*factory.bin' -o -name '*netcraze*factory.bin' | head -n1)
+          IMG=$(find bin/targets/ramips/mt76x8 -maxdepth 1 -type f \( -name '*NC-1613*factory.bin' -o -name '*netcraze*factory.bin' \) | head -n1)
           if [ -z "$IMG" ]; then
             IMG=$(find bin/targets/ramips/mt76x8 -maxdepth 1 -type f -name '*factory.bin' | head -n1)
           fi
           test -n "$IMG"
           python3 ../scripts/verify_nc_image.py "$IMG"
           mkdir -p ../candidate
-          cp "$IMG" ../candidate/NC-1613_openwrt_candidate_factory.bin
+          cp "$IMG" ../candidate/NC-1613_openwrt_factory.bin
           cp .config ../candidate/openwrt.config
+          printf 'Build number: %s\nCommit: %s\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" > ../candidate/BUILD_INFO.txt
 
-      - name: Upload candidate artifact
+      - name: Upload reproducible build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NC-1613-openwrt-candidate
+          name: NC-1613-OpenWrt-build-\${{ github.run_number }}
           path: candidate/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
